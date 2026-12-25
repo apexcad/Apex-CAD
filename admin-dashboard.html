@@ -1122,7 +1122,7 @@
             updateDoc,
             doc
         } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
-        import { getStorage, ref, uploadBytes, getDownloadURL } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-storage.js';
+        import { getStorage, ref, uploadBytes, getDownloadURL, updateMetadata } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-storage.js';
 
         // Firebase Configuration
         const firebaseConfig = {
@@ -1668,17 +1668,24 @@
                     throw new Error('The selected file is not a valid PDF certificate.');
                 }
                 
-                const courseSlug = pendingCertificateCourseName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-                const fileName = `${courseSlug || 'training'}-certificate.pdf`;
-                const storagePath = `certificates/${pendingCertificateEmail}/${fileName}`;
+                const storagePath = `certificates/${pendingCertificateEmail}/${pendingCertificateCourseName}.pdf`;
+                const fileName = `${pendingCertificateCourseName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-certificate.pdf`;
                 console.log(`📁 Storage path: ${storagePath}`);
                 
                 const storageRef = ref(storage, storagePath);
-                const snapshot = await uploadBytes(storageRef, selectedCertificateFile, {
-                    contentType: 'application/pdf',
-                    contentDisposition: `attachment; filename="${fileName}"`
-                });
+                const snapshot = await uploadBytes(storageRef, selectedCertificateFile);
                 console.log(`✅ File uploaded: ${snapshot.ref.fullPath}`);
+
+                let downloadAttachmentSet = false;
+                try {
+                    await updateMetadata(storageRef, {
+                        contentType: 'application/pdf',
+                        contentDisposition: `attachment; filename="${fileName}"`
+                    });
+                    downloadAttachmentSet = true;
+                } catch (metadataError) {
+                    console.warn('Certificate uploaded, but automatic download metadata could not be set:', metadataError);
+                }
                 
                 const downloadURL = await getDownloadURL(storageRef);
                 console.log(`✅ Download URL obtained: ${downloadURL}`);
@@ -1696,7 +1703,12 @@
                         : enrollment
                 );
                 
-                showToast('✅ Certificate uploaded successfully!', 'success');
+                showToast(
+                    downloadAttachmentSet
+                        ? '✅ Certificate uploaded. Students can now download the PDF.'
+                        : '✅ Certificate uploaded. Students can open the PDF and download it from their PDF viewer.',
+                    downloadAttachmentSet ? 'success' : 'info'
+                );
                 window.closeCertificateModal();
                 
                 if (currentSelectedCourse) {
@@ -1708,8 +1720,15 @@
                 }
                 
             } catch (error) {
-                console.error('❌ Certificate upload error:', error);
-                showToast('❌ Error uploading certificate: ' + error.message, 'error');
+                const serverResponse = error?.customData?.serverResponse;
+                console.error('❌ Certificate upload error:', {
+                    code: error?.code,
+                    message: error?.message,
+                    serverResponse,
+                    error
+                });
+                const details = typeof serverResponse === 'string' ? ` Server response: ${serverResponse}` : '';
+                showToast(`❌ Error uploading certificate (${error?.code || 'unknown'}): ${error?.message || 'Upload failed.'}${details}`, 'error');
                 const uploadBtn = document.getElementById('uploadCertificateBtn');
                 uploadBtn.disabled = false;
                 uploadBtn.innerHTML = '<i class="fas fa-upload"></i> Upload Certificate';
