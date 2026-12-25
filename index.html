@@ -265,15 +265,16 @@
         .auth-panel-wrapper {
             display: none;
             flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            padding: 2rem;
+            justify-content: flex-start;
+            align-items: stretch;
+            padding: 7rem clamp(1rem, 3vw, 2rem) 2rem;
             position: relative;
             z-index: 20;
             animation: slideInRight 0.5s cubic-bezier(0.4, 0, 0.2, 1);
             background: rgba(255, 255, 255, 0.5);
             overflow-y: auto;
             max-height: 100vh;
+            min-height: 100vh;
         }
         
         .auth-panel-wrapper.visible {
@@ -598,9 +599,9 @@
         }
         
         .auth-container {
-            max-width: 1200px;
+            max-width: 900px;
             width: 100%;
-            margin-top: 4rem;  /* ✅ Pushes form below the fixed header */
+            margin: 0 auto;
         }
         
         .auth-tabs {
@@ -638,7 +639,7 @@
             background: rgba(255, 255, 255, 0.98);
             backdrop-filter: blur(30px);
             border-radius: 28px;
-            padding: 4rem;
+            padding: clamp(1.5rem, 3vw, 3rem);
             box-shadow: 0 25px 80px rgba(0, 0, 0, 0.12);
             animation: slideUpFade 1s cubic-bezier(0.4, 0, 0.2, 1);
         }
@@ -677,15 +678,15 @@
         .form-subtitle {
             color: var(--concrete-gray);
             text-align: center;
-            margin-bottom: 3rem;
+            margin-bottom: 1.5rem;
             font-size: 1.05rem;
         }
         
         .form-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 2.5rem;
-            margin-bottom: 2.5rem;
+            gap: 1.5rem;
+            margin-bottom: 1.5rem;
         }
         
         .form-grid.full-width {
@@ -808,36 +809,6 @@
             box-shadow: 0 12px 40px rgba(79, 70, 229, 0.6);
         }
         
-        /* Theme Images BELOW Submit Button */
-        .theme-images {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-            gap: 1.5rem;
-            padding: 2.5rem;
-            background: linear-gradient(135deg, rgba(79, 70, 229, 0.08) 0%, rgba(6, 182, 212, 0.08) 100%);
-            border-radius: 16px;
-            border: 1px solid rgba(79, 70, 229, 0.15);
-            margin-top: 0;
-        }
-        
-        .theme-image-item {
-            aspect-ratio: 1;
-            border-radius: 12px;
-            background: linear-gradient(135deg, var(--primary-blue) 0%, var(--secondary-purple) 50%, var(--accent-cyan) 100%);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: white;
-            font-size: 2.5rem;
-            transition: all 0.4s ease;
-            box-shadow: 0 4px 20px rgba(79, 70, 229, 0.25);
-        }
-        
-        .theme-image-item:hover {
-            transform: translateY(-8px) scale(1.05);
-            box-shadow: 0 8px 30px rgba(79, 70, 229, 0.5);
-        }
-        
         .password-toggle {
             position: absolute;
             right: 1.25rem;
@@ -912,14 +883,53 @@
                 right: 0;
                 width: 100%;
                 height: 100vh;
-                z-index: 999;
+                height: 100dvh;
+                max-height: none;
+                z-index: 90;
                 background: white;
                 border-radius: 0;
-                padding-top: 6rem;
+                padding: 11rem clamp(1rem, 4vw, 2.5rem) 2rem;
             }
             
             .auth-close-btn {
                 display: flex;
+                top: 11rem;
+            }
+
+            .auth-panel-wrapper .auth-tabs {
+                gap: 0.75rem;
+                margin-bottom: 0.75rem;
+            }
+
+            .auth-panel-wrapper .auth-tab {
+                padding: 0.75rem 1.5rem;
+            }
+
+            .auth-panel-wrapper .form-subtitle {
+                margin-bottom: 0.5rem;
+            }
+
+            .auth-panel-wrapper .form-title {
+                font-size: clamp(1.6rem, 3vw, 2rem);
+                margin-bottom: 0.5rem;
+            }
+
+            .auth-panel-wrapper .user-type-toggle {
+                margin-bottom: 0.75rem;
+            }
+
+            .auth-panel-wrapper .toggle-option {
+                padding: 0.6rem 1rem;
+            }
+
+            .auth-panel-wrapper .toggle-icon {
+                font-size: 1.5rem;
+                margin-bottom: 0.25rem;
+            }
+
+            .auth-panel-wrapper .form-grid {
+                gap: 0.75rem;
+                margin-bottom: 0.75rem;
             }
         }
         
@@ -969,32 +979,32 @@
                 padding: 2.5rem 2rem;
             }
             
-            .form-grid {
-                grid-template-columns: 1fr;
+            .auth-panel-wrapper .user-type-toggle {
+                flex-direction: row;
+                gap: 0.75rem;
+                margin-bottom: 1.25rem;
             }
             
-            .user-type-toggle {
-                flex-direction: column;
-            }
-            
-            .toggle-option {
-                max-width: 100%;
-            }
-            
-            .theme-images {
-                grid-template-columns: repeat(2, 1fr);
-            }
-            
-            .auth-panel-wrapper {
-                padding: 2rem 1rem;
+            .auth-panel-wrapper .toggle-option {
+                max-width: 200px;
+                padding: 0.75rem 1rem;
             }
             
             .auth-card {
-                padding: 2rem 1.5rem;
+                padding: 1.5rem 1rem;
             }
             
             .form-title {
                 font-size: 1.8rem;
+            }
+
+        }
+
+        @media (max-width: 520px) {
+            .form-grid {
+                grid-template-columns: 1fr;
+                gap: 1.25rem;
+                margin-bottom: 1.25rem;
             }
         }
     </style>
@@ -1057,7 +1067,7 @@
                 
                 <div class="auth-card">
                     <!-- Sign In Form -->
-                    <form class="auth-form active" id="signInForm">
+                    <form class="auth-form active" id="signInForm" novalidate>
                         <h2 class="form-title">Welcome Back</h2>
                         <p class="form-subtitle">Sign in to access your training portal</p>
                         
@@ -1167,7 +1177,7 @@
                     </form>
                     
                     <!-- Sign Up Form -->
-                    <form class="auth-form" id="signUpForm">
+                    <form class="auth-form" id="signUpForm" novalidate>
                         <h2 class="form-title">Create Your Account</h2>
                         <p class="form-subtitle">Join thousands of professionals advancing their careers</p>
                         
@@ -1214,7 +1224,7 @@
                             <div class="form-group" id="college-field">
                                 <label class="form-label" for="signup-college">College Name</label>
                                 <div class="input-wrapper">
-                                    <input type="text" id="signup-college" class="form-input" placeholder="Enter your college name" />
+                                    <input type="text" id="signup-college" class="form-input" placeholder="Enter your college name" required />
                                     <i class="fas fa-university input-icon"></i>
                                 </div>
                             </div>
@@ -1247,15 +1257,6 @@
                         <button type="submit" class="submit-btn" id="signup-btn">
                             <i class="fas fa-user-plus"></i> Create Account
                         </button>
-                        
-                        <div class="theme-images">
-                            <div class="theme-image-item"><i class="fas fa-building"></i></div>
-                            <div class="theme-image-item"><i class="fas fa-drafting-compass"></i></div>
-                            <div class="theme-image-item"><i class="fas fa-hard-hat"></i></div>
-                            <div class="theme-image-item"><i class="fas fa-ruler-combined"></i></div>
-                            <div class="theme-image-item"><i class="fas fa-tools"></i></div>
-                            <div class="theme-image-item"><i class="fas fa-map-marked-alt"></i></div>
-                        </div>
                     </form>
                 </div>
 
@@ -1560,6 +1561,131 @@
         </div>
     </section>
     
+    <script>
+        // Keep panel controls available if external Firebase modules are unreachable.
+        window.showAuthPanel = window.showAuthPanel || function(tab) {
+            document.getElementById('mainLayout')?.classList.add('auth-visible');
+            const panel = document.getElementById('authPanelWrapper');
+            panel?.classList.add('visible');
+            if (panel) panel.scrollTop = 0;
+            window.switchAuthTab(tab);
+        };
+
+        window.hideAuthPanel = window.hideAuthPanel || function() {
+            document.getElementById('mainLayout')?.classList.remove('auth-visible');
+            document.getElementById('authPanelWrapper')?.classList.remove('visible');
+        };
+
+        window.switchAuthTab = window.switchAuthTab || function(tab) {
+            document.querySelectorAll('.auth-tab').forEach(tabElement => tabElement.classList.remove('active'));
+            document.querySelectorAll('.auth-form').forEach(form => form.classList.remove('active'));
+
+            if (tab === 'signin') {
+                document.querySelectorAll('.auth-tab')[0]?.classList.add('active');
+                document.getElementById('signInForm')?.classList.add('active');
+            } else {
+                document.querySelectorAll('.auth-tab')[1]?.classList.add('active');
+                document.getElementById('signUpForm')?.classList.add('active');
+            }
+        };
+
+        window.selectUserType = window.selectUserType || function(form, type) {
+            const formElement = document.getElementById(form === 'signin' ? 'signInForm' : 'signUpForm');
+            formElement?.querySelectorAll('.toggle-option').forEach(option => option.classList.remove('active'));
+            formElement?.querySelectorAll('.toggle-option')[type === 'user' ? 0 : 1]?.classList.add('active');
+
+            if (form === 'signup') {
+                const collegeField = document.getElementById('college-field');
+                const collegeInput = document.getElementById('signup-college');
+                if (collegeField) collegeField.style.display = type === 'user' ? 'block' : 'none';
+                if (collegeInput) collegeInput.required = type === 'user';
+            }
+        };
+
+        window.togglePassword = window.togglePassword || function(inputId, icon) {
+            const input = document.getElementById(inputId);
+            const iconElement = icon?.querySelector('i');
+            if (!input) return;
+            input.type = input.type === 'password' ? 'text' : 'password';
+            iconElement?.classList.toggle('fa-eye', input.type === 'password');
+            iconElement?.classList.toggle('fa-eye-slash', input.type === 'text');
+        };
+
+        window.showAuthAlert = window.showAuthAlert || function(form, message, type) {
+            const alertElement = document.getElementById(`${form}-alert`);
+            if (!alertElement) return;
+            alertElement.innerHTML = `
+                <div class="alert alert-${type}">
+                    <i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-circle'}"></i>
+                    ${message}
+                </div>
+            `;
+        };
+
+        document.getElementById('signUpForm')?.addEventListener('submit', function(event) {
+            const name = document.getElementById('signup-name')?.value.trim();
+            const phone = document.getElementById('signup-phone')?.value.trim();
+            const email = document.getElementById('signup-email')?.value.trim();
+            const college = document.getElementById('signup-college')?.value.trim();
+            const password = document.getElementById('signup-password')?.value;
+            const confirmPassword = document.getElementById('signup-confirm-password')?.value;
+            let message = '';
+            let fieldId = '';
+
+            if (!name) {
+                message = 'Please enter your full name.';
+                fieldId = 'signup-name';
+            } else if (!phone) {
+                message = 'Please enter your phone number.';
+                fieldId = 'signup-phone';
+            } else if (!email) {
+                message = 'Please enter your email address.';
+                fieldId = 'signup-email';
+            } else if (document.getElementById('signup-college')?.required && !college) {
+                message = 'Please enter your college name.';
+                fieldId = 'signup-college';
+            } else if (!password) {
+                message = 'Please create a password.';
+                fieldId = 'signup-password';
+            } else if (!confirmPassword) {
+                message = 'Please confirm your password.';
+                fieldId = 'signup-confirm-password';
+            } else if (password !== confirmPassword) {
+                message = 'Passwords do not match.';
+                fieldId = 'signup-confirm-password';
+            }
+
+            if (message) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                window.showAuthAlert('signup', message, 'error');
+                document.getElementById(fieldId)?.focus();
+            }
+        });
+
+        document.getElementById('signInForm')?.addEventListener('submit', function(event) {
+            const email = document.getElementById('signin-email')?.value.trim();
+            const password = document.getElementById('signin-password')?.value;
+            let message = '';
+            let fieldId = '';
+
+            if (!email) {
+                message = 'Please enter your email address.';
+                fieldId = 'signin-email';
+            } else if (!password) {
+                message = 'Please enter your password.';
+                fieldId = 'signin-password';
+            }
+
+            if (message) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                window.showAuthAlert('signin', message, 'error');
+                document.getElementById(fieldId)?.focus();
+            }
+        });
+    </script>
+
     <!-- ✅ Firebase v10 Modular SDK with Email Verification & Password Reset -->
     <script type="module">
         import { initializeApp, getApps, getApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
@@ -1599,7 +1725,9 @@
         // ================================================
         window.showAuthPanel = function(tab) {
             document.getElementById('mainLayout').classList.add('auth-visible');
-            document.getElementById('authPanelWrapper').classList.add('visible');
+            const panel = document.getElementById('authPanelWrapper');
+            panel.classList.add('visible');
+            panel.scrollTop = 0;
             window.switchAuthTab(tab);
         };
 
@@ -1633,6 +1761,7 @@
             if (form === 'signup') {
                 const collegeField = document.getElementById('college-field');
                 collegeField.style.display = type === 'user' ? 'block' : 'none';
+                document.getElementById('signup-college').required = type === 'user';
             }
         };
 
@@ -1743,9 +1872,20 @@
         document.getElementById('signInForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             
-            const email = document.getElementById('signin-email').value;
+            const email = document.getElementById('signin-email').value.trim();
             const password = document.getElementById('signin-password').value;
             const userType = currentUserType.signin;
+
+            if (!email) {
+                showAlert('signin', 'Please enter your email address.', 'error');
+                document.getElementById('signin-email').focus();
+                return;
+            }
+            if (!password) {
+                showAlert('signin', 'Please enter your password.', 'error');
+                document.getElementById('signin-password').focus();
+                return;
+            }
 
             try {
                 const userCredential = await signInWithEmailAndPassword(auth, email, password);
@@ -1803,16 +1943,47 @@
         document.getElementById('signUpForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             
-            const name = document.getElementById('signup-name').value;
-            const phone = document.getElementById('signup-phone').value;
-            const email = document.getElementById('signup-email').value;
-            const college = document.getElementById('signup-college').value;
+            const name = document.getElementById('signup-name').value.trim();
+            const phone = document.getElementById('signup-phone').value.trim();
+            const email = document.getElementById('signup-email').value.trim();
+            const college = document.getElementById('signup-college').value.trim();
             const password = document.getElementById('signup-password').value;
             const confirmPassword = document.getElementById('signup-confirm-password').value;
             const userType = currentUserType.signup;
 
+            if (!name) {
+                showAlert('signup', 'Please enter your full name.', 'error');
+                document.getElementById('signup-name').focus();
+                return;
+            }
+            if (!phone) {
+                showAlert('signup', 'Please enter your phone number.', 'error');
+                document.getElementById('signup-phone').focus();
+                return;
+            }
+            if (!email) {
+                showAlert('signup', 'Please enter your email address.', 'error');
+                document.getElementById('signup-email').focus();
+                return;
+            }
+            if (userType === 'user' && !college) {
+                showAlert('signup', 'Please enter your college name.', 'error');
+                document.getElementById('signup-college').focus();
+                return;
+            }
+            if (!password) {
+                showAlert('signup', 'Please create a password.', 'error');
+                document.getElementById('signup-password').focus();
+                return;
+            }
+            if (!confirmPassword) {
+                showAlert('signup', 'Please confirm your password.', 'error');
+                document.getElementById('signup-confirm-password').focus();
+                return;
+            }
             if (password !== confirmPassword) {
                 showAlert('signup', 'Passwords do not match', 'error');
+                document.getElementById('signup-confirm-password').focus();
                 return;
             }
 
