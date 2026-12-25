@@ -868,15 +868,18 @@
                     : `<span class="action-none">—</span>`;
 
                 const certificateURL = typeof r.certificateURL === "string" ? r.certificateURL.trim() : "";
-                const hasCertificate = isApproved && /^https?:\/\//i.test(certificateURL);
+                const certificateFileType = typeof r.certificateFileType === "string" ? r.certificateFileType : "";
+                const isPdfCertificate = certificateFileType === "application/pdf" ||
+                    (certificateURL && /\.pdf(?:[?#]|$)/i.test(certificateURL));
+                const hasCertificate = isApproved && isPdfCertificate && /^https?:\/\//i.test(certificateURL);
                 if (isApproved && certificateURL && !hasCertificate) {
-                    console.warn("Skipping unsupported certificate URL for", r.courseName);
+                    console.warn("Certificate is missing a supported PDF URL for", r.courseName);
                 }
                 const certificateAction = hasCertificate
-                    ? `<a class="download-btn enrolled-download-btn" href="${_esc(certificateURL)}" target="_blank" rel="noopener noreferrer">
-                           <i class="fas fa-download"></i> Download
+                    ? `<a class="download-btn enrolled-download-btn" href="${_esc(certificateURL)}" download="${_esc(_slugify(r.courseName || "training"))}-certificate.pdf" rel="noopener noreferrer">
+                           <i class="fas fa-download"></i> Download PDF
                        </a>`
-                    : `<span class="action-none">${isApproved ? "Not available" : "—"}</span>`;
+                    : `<span class="action-none">${isApproved ? "Awaiting upload" : "—"}</span>`;
 
                 console.log("  ↳ Row:", r.courseName, "status:", status, "approved:", isApproved);
 
