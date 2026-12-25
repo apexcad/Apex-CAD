@@ -223,6 +223,7 @@
 
         .go-btn { display: inline-flex; align-items: center; gap: .4rem; padding: .45rem 1.05rem; background: linear-gradient(135deg,#15803d 0%,#0d9488 100%); color: white; border: none; border-radius: 8px; font-size: .85rem; font-weight: 600; cursor: pointer; transition: all .3s ease; white-space: nowrap; text-decoration: none; }
         .go-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(21,128,61,.35); }
+        .enrolled-download-btn { padding: .45rem .75rem; font-size: .82rem; white-space: nowrap; }
         .action-none { color: #cbd5e1; font-size: .85rem; font-style: italic; }
 
         /* ✅ NEW: Certifications Section */
@@ -494,6 +495,7 @@
                                 <th><i class="fas fa-calendar-alt" style="margin-right:.4rem;opacity:.8"></i>Enrollment Date</th>
                                 <th><i class="fas fa-circle-dot" style="margin-right:.4rem;opacity:.8"></i>Status</th>
                                 <th><i class="fas fa-bolt" style="margin-right:.4rem;opacity:.8"></i>Action</th>
+                                <th><i class="fas fa-certificate" style="margin-right:.4rem;opacity:.8"></i>Download Certificate</th>
                             </tr>
                         </thead>
                         <tbody id="enrolledTbody">
@@ -865,6 +867,17 @@
                        </a>`
                     : `<span class="action-none">—</span>`;
 
+                const certificateURL = typeof r.certificateURL === "string" ? r.certificateURL.trim() : "";
+                const hasCertificate = isApproved && /^https?:\/\//i.test(certificateURL);
+                if (isApproved && certificateURL && !hasCertificate) {
+                    console.warn("Skipping unsupported certificate URL for", r.courseName);
+                }
+                const certificateAction = hasCertificate
+                    ? `<a class="download-btn enrolled-download-btn" href="${_esc(certificateURL)}" target="_blank" rel="noopener noreferrer">
+                           <i class="fas fa-download"></i> Download
+                       </a>`
+                    : `<span class="action-none">${isApproved ? "Not available" : "—"}</span>`;
+
                 console.log("  ↳ Row:", r.courseName, "status:", status, "approved:", isApproved);
 
                 return `<tr>
@@ -872,6 +885,7 @@
                     <td>${dateStr}</td>
                     <td>${badge}</td>
                     <td>${action}</td>
+                    <td>${certificateAction}</td>
                 </tr>`;
             }).join("");
         }
