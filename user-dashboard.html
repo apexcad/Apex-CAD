@@ -869,16 +869,23 @@
 
                 const certificateURL = typeof r.certificateURL === "string" ? r.certificateURL.trim() : "";
                 const certificateFileType = typeof r.certificateFileType === "string" ? r.certificateFileType : "";
-                const isPdfCertificate = certificateFileType === "application/pdf" ||
-                    (certificateURL && /\.pdf(?:[?#]|$)/i.test(certificateURL));
-                const hasCertificate = isApproved && isPdfCertificate && /^https?:\/\//i.test(certificateURL);
+                const inferredPdf = certificateURL && /\.pdf(?:[?#]|$)/i.test(certificateURL);
+                const supportedCertificateTypes = ["application/pdf", "image/jpeg", "image/png"];
+                const resolvedCertificateType = certificateFileType || (inferredPdf ? "application/pdf" : "");
+                const hasCertificate = isApproved &&
+                    supportedCertificateTypes.includes(resolvedCertificateType) &&
+                    /^https?:\/\//i.test(certificateURL);
                 if (isApproved && certificateURL && !hasCertificate) {
-                    console.warn("Certificate is missing a supported PDF URL for", r.courseName);
+                    console.warn("Certificate is missing a supported file type or URL for", r.courseName);
                 }
                 const certificateAction = hasCertificate
-                    ? `<a class="download-btn enrolled-download-btn" href="${_esc(certificateURL)}" download="${_esc(_slugify(r.courseName || "training"))}-certificate.pdf" rel="noopener noreferrer">
-                           <i class="fas fa-download"></i> Download PDF
-                       </a>`
+                    ? resolvedCertificateType === "application/pdf"
+                        ? `<a class="download-btn enrolled-download-btn" href="${_esc(certificateURL)}" download="${_esc(_slugify(r.courseName || "training"))}-certificate.pdf" rel="noopener noreferrer">
+                               <i class="fas fa-download"></i> Download PDF
+                           </a>`
+                        : `<a class="download-btn enrolled-download-btn" href="${_esc(certificateURL)}" target="_blank" rel="noopener noreferrer">
+                               <i class="fas fa-image"></i> View Image
+                           </a>`
                     : `<span class="action-none">${isApproved ? "Awaiting upload" : "—"}</span>`;
 
                 console.log("  ↳ Row:", r.courseName, "status:", status, "approved:", isApproved);
@@ -964,6 +971,7 @@
                             id: doc.id,
                             courseName: enrollment.courseName,
                             certificateURL: enrollment.certificateURL,
+                            certificateFileType: enrollment.certificateFileType || "",
                             status: enrollment.status || "approved"
                         });
                     }
@@ -1002,7 +1010,7 @@
                     <div class="certificate-course-name">${_esc(cert.courseName)}</div>
                     <div class="certificate-status">Status: <strong>Earned</strong></div>
                     <button class="download-btn" onclick="window.downloadCertificate('${cert.certificateURL}', '${_esc(cert.courseName)}')">
-                        <i class="fas fa-download"></i> Download Certificate
+                        <i class="fas fa-download"></i> View / Download Certificate
                     </button>
                 </div>
             `).join("");

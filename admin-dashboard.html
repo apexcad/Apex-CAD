@@ -1089,12 +1089,12 @@
                 <label class="file-input-label" for="certificateFileInput">
                     <i class="fas fa-cloud-upload-alt"></i>
                     <span>Click to upload or drag & drop</span>
-                    <small>PDF only (Max 5MB)</small>
+                    <small>PDF, JPG, JPEG, or PNG (Max 5MB)</small>
                 </label>
                 <input 
                     type="file" 
                     id="certificateFileInput" 
-                    accept=".pdf,application/pdf"
+                    accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
                     onchange="window.handleCertificateFileSelect()"
                 />
             </div>
@@ -1152,6 +1152,12 @@
         const db = getFirestore(app);
         const CLOUDINARY_CLOUD_NAME = 'suypav5r';
         const CLOUDINARY_UPLOAD_PRESET = 'apex_certificates';
+        const CERTIFICATE_MIME_TYPES = {
+            pdf: 'application/pdf',
+            jpg: 'image/jpeg',
+            jpeg: 'image/jpeg',
+            png: 'image/png'
+        };
 
         let allEnrollments = [];
         let courseCounts = {};
@@ -1498,11 +1504,11 @@
                 let certificateHtml = '';
                 if ((student.status || '').toLowerCase() === 'approved') {
                     if (student.certificateURL) {
-                        // Keep the current PDF available while allowing it to be replaced.
+                        // Keep the current certificate available while allowing it to be replaced.
                         certificateHtml = `
                             <div class="certificate-actions">
                                 <button class="btn-view-cert" onclick="window.viewCertificate('${student.certificateURL}')">
-                                    <i class="fas fa-file-download"></i> Download PDF
+                                    <i class="fas fa-file-download"></i> View Certificate
                                 </button>
                                 <button class="btn-upload-cert" onclick="window.openCertificateUpload('${student.id}', '${escapeHtml(student.email)}', '${escapeHtml(currentSelectedCourse)}')">
                                     <i class="fas fa-rotate"></i> Re-upload Certificate
@@ -1631,10 +1637,12 @@
                 return;
             }
             
-            const isPdf = file.name.toLowerCase().endsWith('.pdf') &&
-                (!file.type || file.type === 'application/pdf' || file.type === 'application/octet-stream');
-            if (!isPdf) {
-                showToast('❌ Invalid file type. Please upload a PDF certificate.', 'error');
+            const extension = file.name.split('.').pop().toLowerCase();
+            const expectedMimeType = CERTIFICATE_MIME_TYPES[extension];
+            const mimeTypeMatches = !file.type || file.type === 'application/octet-stream' ||
+                file.type === expectedMimeType;
+            if (!expectedMimeType || !mimeTypeMatches) {
+                showToast('❌ Invalid file type. Upload a PDF, JPG, JPEG, or PNG certificate.', 'error');
                 fileInput.value = '';
                 selectedCertificateFile = null;
                 document.getElementById('fileNameDisplay').classList.remove('show');
@@ -1673,15 +1681,26 @@
                 
                 console.log('📤 Starting certificate upload...');
                 
-                const fileHeader = await selectedCertificateFile.slice(0, 5).text();
-                if (!selectedCertificateFile.name.toLowerCase().endsWith('.pdf') || fileHeader !== '%PDF-') {
-                    throw new Error('The selected file is not a valid PDF certificate.');
+                const extension = selectedCertificateFile.name.split('.').pop().toLowerCase();
+                const certificateFileType = CERTIFICATE_MIME_TYPES[extension];
+                if (!certificateFileType) {
+                    throw new Error('Upload a PDF, JPG, JPEG, or PNG certificate.');
+                }
+                const fileHeader = new Uint8Array(await selectedCertificateFile.slice(0, 8).arrayBuffer());
+                const isValidFile = certificateFileType === 'application/pdf'
+                    ? new TextDecoder().decode(fileHeader.slice(0, 5)) === '%PDF-'
+                    : certificateFileType === 'image/png'
+                        ? fileHeader.length === 8 && [137, 80, 78, 71, 13, 10, 26, 10].every((byte, index) => fileHeader[index] === byte)
+                        : fileHeader[0] === 0xFF && fileHeader[1] === 0xD8 && fileHeader[2] === 0xFF;
+                if (!isValidFile) {
+                    throw new Error('The selected file does not match a valid PDF, JPG, JPEG, or PNG certificate.');
                 }
                 
                 let uploadResponse;
                 let uploadResult;
                 let uploadError = '';
-                for (const resourceType of ['raw', 'auto']) {
+                const resourceTypes = certificateFileType === 'application/pdf' ? ['raw', 'auto'] : ['image', 'auto'];
+                for (const resourceType of resourceTypes) {
                     const uploadDataForAttempt = new FormData();
                     uploadDataForAttempt.append('file', selectedCertificateFile);
                     uploadDataForAttempt.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
@@ -1706,18 +1725,18 @@
                 const enrollmentRef = doc(db, 'enrollments', pendingCertificateEnrollmentId);
                 await updateDoc(enrollmentRef, {
                     certificateURL: downloadURL,
-                    certificateFileType: 'application/pdf',
+                    certificateFileType,
                     certificateStorage: 'cloudinary'
                 });
                 
                 console.log(`✅ Certificate URL saved to Firestore`);
                 allEnrollments = allEnrollments.map(enrollment =>
                     enrollment.id === pendingCertificateEnrollmentId
-                        ? { ...enrollment, certificateURL: downloadURL, certificateFileType: 'application/pdf', certificateStorage: 'cloudinary' }
+                        ? { ...enrollment, certificateURL: downloadURL, certificateFileType, certificateStorage: 'cloudinary' }
                         : enrollment
                 );
                 
-                showToast('✅ Certificate uploaded. Students can now download the PDF.', 'success');
+                showToast('✅ Certificate uploaded. Students can now view it.', 'success');
                 window.closeCertificateModal();
                 
                 if (currentSelectedCourse) {
