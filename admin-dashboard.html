@@ -561,6 +561,12 @@
             gap: 0.4rem;
             white-space: nowrap;
         }
+
+        .certificate-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
         
         .btn-upload-cert {
             background: linear-gradient(135deg, rgba(79, 70, 229, 0.1) 0%, rgba(6, 182, 212, 0.1) 100%);
@@ -1492,11 +1498,16 @@
                 let certificateHtml = '';
                 if ((student.status || '').toLowerCase() === 'approved') {
                     if (student.certificateURL) {
-                        // ✅ Certificate already uploaded - Show View button
+                        // Keep the current PDF available while allowing it to be replaced.
                         certificateHtml = `
-                            <button class="btn-view-cert" onclick="window.viewCertificate('${student.certificateURL}')">
-                                <i class="fas fa-file-download"></i> Download PDF
-                            </button>
+                            <div class="certificate-actions">
+                                <button class="btn-view-cert" onclick="window.viewCertificate('${student.certificateURL}')">
+                                    <i class="fas fa-file-download"></i> Download PDF
+                                </button>
+                                <button class="btn-upload-cert" onclick="window.openCertificateUpload('${student.id}', '${escapeHtml(student.email)}', '${escapeHtml(currentSelectedCourse)}')">
+                                    <i class="fas fa-rotate"></i> Re-upload
+                                </button>
+                            </div>
                         `;
                     } else {
                         // ✅ Certificate not uploaded - Show Upload button
