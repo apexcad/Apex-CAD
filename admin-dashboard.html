@@ -1667,17 +1667,23 @@
                     throw new Error('The selected file is not a valid PDF certificate.');
                 }
                 
-                const uploadData = new FormData();
-                uploadData.append('file', selectedCertificateFile);
-                uploadData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
-
-                const uploadResponse = await fetch(
-                    `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/raw/upload`,
-                    { method: 'POST', body: uploadData }
-                );
-                const uploadResult = await uploadResponse.json();
-                if (!uploadResponse.ok) {
-                    throw new Error(uploadResult.error?.message || `Cloudinary upload failed (${uploadResponse.status}).`);
+                let uploadResponse;
+                let uploadResult;
+                let uploadError = '';
+                for (const resourceType of ['raw', 'auto']) {
+                    const uploadDataForAttempt = new FormData();
+                    uploadDataForAttempt.append('file', selectedCertificateFile);
+                    uploadDataForAttempt.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
+                    uploadResponse = await fetch(
+                        `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/${resourceType}/upload`,
+                        { method: 'POST', body: uploadDataForAttempt }
+                    );
+                    uploadResult = await uploadResponse.json();
+                    if (uploadResponse.ok && uploadResult.secure_url) break;
+                    uploadError = uploadResult.error?.message || `Cloudinary upload failed (${uploadResponse.status}).`;
+                }
+                if (!uploadResponse?.ok || !uploadResult?.secure_url) {
+                    throw new Error(uploadError || 'Cloudinary did not return a secure certificate URL.');
                 }
                 if (!uploadResult.secure_url) {
                     throw new Error('Cloudinary did not return a secure certificate URL.');
