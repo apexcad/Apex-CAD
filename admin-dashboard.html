@@ -1122,8 +1122,6 @@
             updateDoc,
             doc
         } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
-        import { getStorage, ref, uploadBytes, getDownloadURL, updateMetadata } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-storage.js';
-
         // Firebase Configuration
         const firebaseConfig = {
             apiKey: "AIzaSyBy18nqqaq3nsaFkv3E7hmyJhQOv6gGg_g",
@@ -1146,7 +1144,8 @@
 
         const auth = getAuth(app);
         const db = getFirestore(app);
-        const storage = getStorage(app);
+        const CLOUDINARY_CLOUD_NAME = 'suypav5r';
+        const CLOUDINARY_UPLOAD_PRESET = 'apex_certificates';
 
         let allEnrollments = [];
         let courseCounts = {};
@@ -1668,47 +1667,40 @@
                     throw new Error('The selected file is not a valid PDF certificate.');
                 }
                 
-                const storagePath = `certificates/${pendingCertificateEmail}/${pendingCertificateCourseName}.pdf`;
-                const fileName = `${pendingCertificateCourseName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-certificate.pdf`;
-                console.log(`📁 Storage path: ${storagePath}`);
-                
-                const storageRef = ref(storage, storagePath);
-                const snapshot = await uploadBytes(storageRef, selectedCertificateFile);
-                console.log(`✅ File uploaded: ${snapshot.ref.fullPath}`);
+                const uploadData = new FormData();
+                uploadData.append('file', selectedCertificateFile);
+                uploadData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
 
-                let downloadAttachmentSet = false;
-                try {
-                    await updateMetadata(storageRef, {
-                        contentType: 'application/pdf',
-                        contentDisposition: `attachment; filename="${fileName}"`
-                    });
-                    downloadAttachmentSet = true;
-                } catch (metadataError) {
-                    console.warn('Certificate uploaded, but automatic download metadata could not be set:', metadataError);
+                const uploadResponse = await fetch(
+                    `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/raw/upload`,
+                    { method: 'POST', body: uploadData }
+                );
+                const uploadResult = await uploadResponse.json();
+                if (!uploadResponse.ok) {
+                    throw new Error(uploadResult.error?.message || `Cloudinary upload failed (${uploadResponse.status}).`);
                 }
-                
-                const downloadURL = await getDownloadURL(storageRef);
-                console.log(`✅ Download URL obtained: ${downloadURL}`);
+                if (!uploadResult.secure_url) {
+                    throw new Error('Cloudinary did not return a secure certificate URL.');
+                }
+
+                const downloadURL = uploadResult.secure_url;
+                console.log('✅ Certificate uploaded to Cloudinary:', uploadResult.public_id);
                 
                 const enrollmentRef = doc(db, 'enrollments', pendingCertificateEnrollmentId);
                 await updateDoc(enrollmentRef, {
                     certificateURL: downloadURL,
-                    certificateFileType: 'application/pdf'
+                    certificateFileType: 'application/pdf',
+                    certificateStorage: 'cloudinary'
                 });
                 
                 console.log(`✅ Certificate URL saved to Firestore`);
                 allEnrollments = allEnrollments.map(enrollment =>
                     enrollment.id === pendingCertificateEnrollmentId
-                        ? { ...enrollment, certificateURL: downloadURL, certificateFileType: 'application/pdf' }
+                        ? { ...enrollment, certificateURL: downloadURL, certificateFileType: 'application/pdf', certificateStorage: 'cloudinary' }
                         : enrollment
                 );
                 
-                showToast(
-                    downloadAttachmentSet
-                        ? '✅ Certificate uploaded. Students can now download the PDF.'
-                        : '✅ Certificate uploaded. Students can open the PDF and download it from their PDF viewer.',
-                    downloadAttachmentSet ? 'success' : 'info'
-                );
+                showToast('✅ Certificate uploaded. Students can now download the PDF.', 'success');
                 window.closeCertificateModal();
                 
                 if (currentSelectedCourse) {
@@ -1720,15 +1712,8 @@
                 }
                 
             } catch (error) {
-                const serverResponse = error?.customData?.serverResponse;
-                console.error('❌ Certificate upload error:', {
-                    code: error?.code,
-                    message: error?.message,
-                    serverResponse,
-                    error
-                });
-                const details = typeof serverResponse === 'string' ? ` Server response: ${serverResponse}` : '';
-                showToast(`❌ Error uploading certificate (${error?.code || 'unknown'}): ${error?.message || 'Upload failed.'}${details}`, 'error');
+                console.error('❌ Certificate upload error:', error);
+                showToast(`❌ Error uploading certificate: ${error.message || 'Upload failed.'}`, 'error');
                 const uploadBtn = document.getElementById('uploadCertificateBtn');
                 uploadBtn.disabled = false;
                 uploadBtn.innerHTML = '<i class="fas fa-upload"></i> Upload Certificate';
