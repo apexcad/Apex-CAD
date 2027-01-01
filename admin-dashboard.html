@@ -1241,6 +1241,7 @@
         let pendingCertificateCourseName = null;
         let selectedCertificateFile = null;
         let selectedCourseMaterialFile = null;
+        let hasCourseMaterial = false;
 
         // Courses List
         const COURSES = [
@@ -1686,16 +1687,22 @@
                 if (document.getElementById('courseMaterialCourse').value !== courseName) return;
 
                 if (!materialSnapshot.exists()) {
+                    hasCourseMaterial = false;
+                    updateCourseMaterialButtonLabel();
                     statusElement.textContent = 'No course PDF uploaded yet.';
                     return;
                 }
 
                 const material = materialSnapshot.data();
                 if (!/^https:\/\//i.test(material.pdfURL || '')) {
+                    hasCourseMaterial = false;
+                    updateCourseMaterialButtonLabel();
                     statusElement.textContent = 'The saved PDF link is invalid.';
                     return;
                 }
 
+                hasCourseMaterial = true;
+                updateCourseMaterialButtonLabel();
                 const link = document.createElement('a');
                 link.href = material.pdfURL;
                 link.target = '_blank';
@@ -1711,10 +1718,19 @@
             }
         }
 
+        function updateCourseMaterialButtonLabel() {
+            const button = document.getElementById('uploadCourseMaterialBtn');
+            button.innerHTML = hasCourseMaterial
+                ? '<i class="fas fa-rotate"></i> Re-upload Course PDF'
+                : '<i class="fas fa-upload"></i> Upload Course PDF';
+        }
+
         document.getElementById('courseMaterialCourse').addEventListener('change', () => {
             selectedCourseMaterialFile = null;
+            hasCourseMaterial = false;
             document.getElementById('courseMaterialPdfInput').value = '';
             document.getElementById('courseMaterialFileLabel').textContent = 'Choose course details PDF';
+            updateCourseMaterialButtonLabel();
             document.getElementById('uploadCourseMaterialBtn').disabled = true;
             loadCourseMaterialStatus();
         });
@@ -1789,6 +1805,7 @@
                     { merge: true }
                 );
 
+                hasCourseMaterial = true;
                 selectedCourseMaterialFile = null;
                 document.getElementById('courseMaterialPdfInput').value = '';
                 document.getElementById('courseMaterialFileLabel').textContent = 'Choose course details PDF';
@@ -1799,7 +1816,7 @@
                 showToast(`Could not upload course PDF: ${error.message}`, 'error');
             } finally {
                 courseSelector.disabled = false;
-                uploadButton.innerHTML = '<i class="fas fa-upload"></i> Upload Course PDF';
+                updateCourseMaterialButtonLabel();
                 uploadButton.disabled = !selectedCourseMaterialFile;
             }
         };
