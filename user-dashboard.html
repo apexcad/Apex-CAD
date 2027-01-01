@@ -226,6 +226,9 @@
 
         .go-btn { display: inline-flex; align-items: center; gap: .4rem; padding: .45rem 1.05rem; background: linear-gradient(135deg,#15803d 0%,#0d9488 100%); color: white; border: none; border-radius: 8px; font-size: .85rem; font-weight: 600; cursor: pointer; transition: all .3s ease; white-space: nowrap; text-decoration: none; }
         .go-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(21,128,61,.35); }
+        .course-action-stack { display: flex; flex-direction: column; align-items: flex-start; gap: .45rem; }
+        .course-details-btn { display: inline-flex; align-items: center; gap: .4rem; padding: .4rem .75rem; border: 1px solid rgba(79,70,229,.2); border-radius: 8px; color: var(--primary-blue); background: rgba(79,70,229,.06); font-size: .8rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
+        .course-details-btn:hover { background: rgba(79,70,229,.12); }
         .enrolled-download-btn { padding: .45rem .75rem; font-size: .82rem; white-space: nowrap; }
         .action-none { color: #cbd5e1; font-size: .85rem; font-style: italic; }
 
@@ -745,6 +748,9 @@
         let _uid          = null;
         let _activeCourse = "";
         let _unsubSnap    = null;
+        let _unsubCourseMaterials = null;
+        let _enrollmentRows = [];
+        let _courseMaterials = new Map();
 
         /* FIX: Resolve UID from session object */
         function _resolveUid(userObj) {
@@ -780,6 +786,7 @@
                     console.warn("⚠️ No UID found in session.");
                 } else {
                     _subscribeEnrollments();
+                    _subscribeCourseMaterials();
                 }
 
                 console.log("✅ Dashboard ready for:", _user.email);
@@ -819,12 +826,37 @@
                     });
 
                     console.log("📊 Calling _renderTable with", rows.length, "row(s)");
+                    _enrollmentRows = rows;
                     _renderTable(rows);
                     _renderCourseEnrollmentState(rows);
                 },
                 (err) => {
                     console.error("❌ onSnapshot error — code:", err.code, "| message:", err.message);
                 }
+            );
+        }
+
+        function _subscribeCourseMaterials() {
+            if (_unsubCourseMaterials) {
+                _unsubCourseMaterials();
+                _unsubCourseMaterials = null;
+            }
+
+            _unsubCourseMaterials = onSnapshot(
+                collection(db, "courseMaterials"),
+                snapshot => {
+                    const materials = new Map();
+                    snapshot.forEach(documentSnapshot => {
+                        const material = documentSnapshot.data();
+                        const url = typeof material.pdfURL === "string" ? material.pdfURL.trim() : "";
+                        if (material.courseName && /^https:\/\//i.test(url)) {
+                            materials.set(_normalizeCourseName(material.courseName), url);
+                        }
+                    });
+                    _courseMaterials = materials;
+                    _renderTable(_enrollmentRows);
+                },
+                error => console.error("Course PDF listener error:", error)
             );
         }
 
@@ -894,6 +926,16 @@
                     ? `<a class="go-btn" href="course-${_slugify(r.courseName)}.html">
                            <i class="fas fa-play-circle"></i> Go to Course
                        </a>`
+                    : "";
+                const courseDetailsUrl = _courseMaterials.get(_normalizeCourseName(r.courseName));
+                const courseDetailsAction = courseDetailsUrl && status !== "rejected"
+                    ? `<a class="course-details-btn" href="${_esc(courseDetailsUrl)}" target="_blank" rel="noopener noreferrer">
+                           <i class="fas fa-file-pdf"></i> Course Details PDF
+                       </a>`
+                    : "";
+                const actions = [action, courseDetailsAction].filter(Boolean);
+                const actionCell = actions.length
+                    ? `<div class="course-action-stack">${actions.join("")}</div>`
                     : `<span class="action-none">—</span>`;
 
                 const certificateURL = typeof r.certificateURL === "string" ? r.certificateURL.trim() : "";
@@ -923,7 +965,7 @@
                     <td>${_esc(r.courseName || "—")}</td>
                     <td>${dateStr}</td>
                     <td>${badge}</td>
-                    <td>${action}</td>
+                    <td>${actionCell}</td>
                     <td>${certificateAction}</td>
                 </tr>`;
             }).join("");
@@ -1061,6 +1103,7 @@
             try {
                 console.log("🚪 Logging out…");
                 if (_unsubSnap) _unsubSnap();
+                if (_unsubCourseMaterials) _unsubCourseMaterials();
                 await signOut(auth);
                 sessionStorage.clear(); localStorage.clear();
                 window.location.replace("./index.html");
