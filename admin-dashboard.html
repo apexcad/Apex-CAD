@@ -538,7 +538,8 @@
         }
         
         .btn-approve,
-        .btn-reject {
+        .btn-reject,
+        .btn-delete-enrollment {
             padding: 0.4rem 0.8rem;
             border: none;
             border-radius: 6px;
@@ -550,6 +551,17 @@
             align-items: center;
             gap: 0.4rem;
             white-space: nowrap;
+        }
+
+        .btn-delete-enrollment {
+            background: rgba(220, 38, 38, 0.1);
+            color: var(--error-red);
+            border: 1px solid rgba(220, 38, 38, 0.3);
+        }
+
+        .btn-delete-enrollment:hover:not(:disabled) {
+            background: rgba(220, 38, 38, 0.18);
+            transform: translateY(-2px);
         }
         
         .btn-approve {
@@ -577,7 +589,8 @@
         }
         
         .btn-approve:disabled,
-        .btn-reject:disabled {
+        .btn-reject:disabled,
+        .btn-delete-enrollment:disabled {
             opacity: 0.5;
             cursor: not-allowed;
         }
@@ -1130,11 +1143,12 @@
                             <th>Enrollment Date</th>
                             <th>Status</th>
                             <th>Certificate</th>
+                            <th>Actions</th>
                         </tr>
                     </thead>
                     <tbody id="courseStudentsTableBody">
                         <tr>
-                            <td colspan="6">
+                            <td colspan="7">
                                 <div class="loading-container">
                                     <div class="loading-spinner"></div>
                                     <p style="margin-top: 1rem; color: var(--concrete-gray);">Loading students...</p>
@@ -1195,6 +1209,7 @@
             onSnapshot,
             updateDoc,
             doc,
+            deleteDoc,
             getDoc,
             setDoc,
             serverTimestamp
@@ -1370,6 +1385,9 @@
                     
                     updateCourseCounts();
                     displayEnrollments(allEnrollments);
+                    if (currentSelectedCourse) {
+                        window.filterCourseStudents();
+                    }
                     
                 }, (error) => {
                     console.error('❌ Enrollment listener error:', error);
@@ -1451,14 +1469,28 @@
                             <button class="btn-reject" onclick="window.rejectEnrollment('${enrollment.id}', this)">
                                 <i class="fas fa-times"></i> Reject
                             </button>
+                            ${renderDeleteEnrollmentButton(enrollment)}
                         </div>
                     `;
                 } else if (status === 'approved') {
                     statusHtml = `<span class="status-badge status-approved"><i class="fas fa-check-circle"></i> Approved</span>`;
-                    actionHtml = `<span style="color: var(--success-green); font-size: 0.85rem; font-weight: 600;">✓ Approved</span>`;
+                    actionHtml = `
+                        <div class="action-buttons">
+                            <span style="color: var(--success-green); font-size: 0.85rem; font-weight: 600;">✓ Approved</span>
+                            ${renderDeleteEnrollmentButton(enrollment)}
+                        </div>
+                    `;
                 } else if (status === 'rejected') {
                     statusHtml = `<span class="status-badge status-rejected"><i class="fas fa-times-circle"></i> Rejected</span>`;
-                    actionHtml = `<span style="color: var(--error-red); font-size: 0.85rem; font-weight: 600;">✗ Rejected</span>`;
+                    actionHtml = `
+                        <div class="action-buttons">
+                            <span style="color: var(--error-red); font-size: 0.85rem; font-weight: 600;">✗ Rejected</span>
+                            ${renderDeleteEnrollmentButton(enrollment)}
+                        </div>
+                    `;
+                }
+                if (!actionHtml) {
+                    actionHtml = `<div class="action-buttons">${renderDeleteEnrollmentButton(enrollment)}</div>`;
                 }
                 
                 const enrollmentDate = enrollment.enrollmentDate 
@@ -1481,6 +1513,45 @@
                 `;
             }).join('');
         }
+
+        function renderDeleteEnrollmentButton(enrollment) {
+            return `
+                <button class="btn-delete-enrollment" type="button"
+                        data-enrollment-id="${escapeHtml(enrollment.id)}"
+                        data-course-name="${escapeHtml(enrollment.courseName || 'course')}"
+                        data-student-name="${escapeHtml(enrollment.fullName || 'this student')}"
+                        onclick="window.deleteEnrollment(this)">
+                    <i class="fas fa-trash-alt"></i> Delete Enrollment
+                </button>
+            `;
+        }
+
+        window.deleteEnrollment = async function(buttonElement) {
+            const { enrollmentId, courseName, studentName } = buttonElement.dataset;
+            if (!enrollmentId) {
+                showToast('Could not identify the enrollment to delete.', 'error');
+                return;
+            }
+
+            const confirmed = window.confirm(
+                `Delete ${studentName || 'this student'}'s enrollment in ${courseName || 'this course'}? ` +
+                'Their student account and other course enrollments will remain.'
+            );
+            if (!confirmed) return;
+
+            buttonElement.disabled = true;
+            buttonElement.innerHTML = '<span class="loading-spinner" style="width: 16px; height: 16px; border-width: 2px;"></span> Deleting...';
+
+            try {
+                await deleteDoc(doc(db, 'enrollments', enrollmentId));
+                showToast(`Enrollment deleted for ${studentName || 'student'} in ${courseName || 'course'}.`, 'success');
+            } catch (error) {
+                console.error('Error deleting enrollment:', error);
+                showToast(`Could not delete enrollment: ${error.message}`, 'error');
+                buttonElement.disabled = false;
+                buttonElement.innerHTML = '<i class="fas fa-trash-alt"></i> Delete Enrollment';
+            }
+        };
 
         // Approve Enrollment
         window.approveEnrollment = async function(enrollmentId, buttonElement) {
@@ -1558,7 +1629,7 @@
             if (students.length === 0) {
                 tbody.innerHTML = `
                     <tr>
-                        <td colspan="6">
+                        <td colspan="7">
                             <div class="no-users">
                                 <i class="fas fa-users"></i>
                                 <p>No approved students in this course yet.</p>
@@ -1618,6 +1689,7 @@
                         <td>${enrollmentDate}</td>
                         <td><span class="status-badge status-approved"><i class="fas fa-check-circle"></i> Approved</span></td>
                         <td>${certificateHtml}</td>
+                        <td>${renderDeleteEnrollmentButton(student)}</td>
                     </tr>
                 `;
             }).join('');
