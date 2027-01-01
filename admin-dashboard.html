@@ -1247,7 +1247,6 @@
         import { 
             getFirestore, 
             collection, 
-            addDoc,
             getDocs,
             query,
             where,
@@ -1283,6 +1282,9 @@
         const db = getFirestore(app);
         const CLOUDINARY_CLOUD_NAME = 'suypav5r';
         const CLOUDINARY_UPLOAD_PRESET = 'apex_certificates';
+        const EMAILJS_SERVICE_ID = 'service_ny3qpq5';
+        const EMAILJS_TEMPLATE_ID = 'template_rfcdix9';
+        const EMAILJS_PUBLIC_KEY = 'YvsUAXUNZhwvNwEHS';
         const CERTIFICATE_MIME_TYPES = {
             pdf: 'application/pdf',
             jpg: 'image/jpeg',
@@ -1586,6 +1588,11 @@
                     actionHtml = `
                         <div class="action-buttons">
                             <span style="color: var(--success-green); font-size: 0.85rem; font-weight: 600;">✓ Approved</span>
+                            ${enrollment.approvalEmailSent
+                                ? '<span style="color: var(--success-green); font-size: 0.8rem;">Email sent</span>'
+                                : `<button class="btn-approve" onclick="window.sendEnrollmentApprovalEmail('${enrollment.id}', this)">
+                                       <i class="fas fa-envelope"></i> Send Welcome Email
+                                   </button>`}
                             ${renderDeleteEnrollmentButton(enrollment)}
                         </div>
                     `;
@@ -1688,65 +1695,95 @@
                     status: 'approved'
                 });
 
-                const studentEmail = (enrollment.email || enrollment.userEmail || '').trim();
-                const studentName = (enrollment.fullName || 'Student').trim();
-                const courseName = (enrollment.courseName || 'the course').trim();
-
-                if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(studentEmail) &&
-                    !enrollment.approvalEmailQueued) {
-                    try {
-                        await addDoc(collection(db, 'mail'), {
-                            to: studentEmail,
-                            from: 'Apex CAD & Survey Solutions <apexcadsurvey@gmail.com>',
-                            message: {
-                                subject: `Welcome - Enrollment Approved for ${courseName}`,
-                                text:
-                                    `Hello ${studentName},\n\n` +
-                                    `Welcome to Apex CAD & Survey Solutions!\n\n` +
-                                    `Your enrollment for ${courseName} has been approved. ` +
-                                    `You can now log in and use the Go to Course option.\n\n` +
-                                    `Enrolled Course: ${courseName}\nStatus: Approved\n\n` +
-                                    `Regards,\nApex CAD & Survey Solutions`,
-                                html:
-                                    `<div style="font-family:Arial,sans-serif;max-width:600px;color:#1e293b">` +
-                                    `<h2 style="color:#4f46e5">Welcome to Apex CAD & Survey Solutions</h2>` +
-                                    `<p>Hello ${escapeHtml(studentName)},</p>` +
-                                    `<p>Your enrollment has been <strong style="color:#16a34a">approved</strong>.</p>` +
-                                    `<p><strong>Course:</strong> ${escapeHtml(courseName)}<br>` +
-                                    `<strong>Status:</strong> Approved</p>` +
-                                    `<p>You can now log in and use <strong>Go to Course</strong> from your student dashboard.</p>` +
-                                    `<p>Regards,<br><strong>Apex CAD & Survey Solutions</strong></p>` +
-                                    `</div>`
-                            },
-                            enrollmentId,
-                            courseName,
-                            studentEmail,
-                            emailType: 'course_enrollment_approved',
-                            senderEmail: 'apexcadsurvey@gmail.com',
-                            createdAt: serverTimestamp()
-                        });
-
-                        await updateDoc(enrollmentRef, {
-                            approvalEmailQueued: true,
-                            approvalEmailQueuedAt: serverTimestamp()
-                        });
-                    } catch (emailError) {
-                        console.error('Approval email queue error:', emailError);
-                        showToast('Enrollment approved, but the welcome email could not be queued.', 'error');
-                        return;
-                    }
-                } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(studentEmail)) {
-                    console.warn('Enrollment approval email not queued: invalid student email.', enrollmentId);
+                try {
+                    await sendApprovalEmail(enrollmentId, enrollment);
+                    showToast('Enrollment approved and welcome email sent.', 'success');
+                } catch (emailError) {
+                    console.error('Approval email error:', emailError);
+                    showToast(
+                        'Enrollment approved, but the email could not be sent. Retry it from All Enrollments.',
+                        'error'
+                    );
                 }
-                
+
                 console.log(`✅ Enrollment approved: ${enrollmentId}`);
-                showToast('Enrollment approved successfully. Welcome email queued.', 'success');
                 
             } catch (error) {
                 console.error('❌ Error approving enrollment:', error);
                 showToast('Error approving enrollment: ' + error.message, 'error');
                 buttonElement.disabled = false;
                 buttonElement.innerHTML = '<i class="fas fa-check"></i> Approve';
+            }
+        };
+
+        async function sendApprovalEmail(enrollmentId, enrollment) {
+            const studentEmail = (enrollment.email || enrollment.userEmail || '').trim();
+            const studentName = (enrollment.fullName || 'Student').trim();
+            const courseName = (enrollment.courseName || 'the course').trim();
+
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(studentEmail)) {
+                throw new Error('The student enrollment has no valid email address.');
+            }
+
+            const response = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    service_id: EMAILJS_SERVICE_ID,
+                    template_id: EMAILJS_TEMPLATE_ID,
+                    user_id: EMAILJS_PUBLIC_KEY,
+                    template_params: {
+                        to_email: studentEmail,
+                        to_name: studentName,
+                        course_name: courseName,
+                        enrollment_status: 'Approved',
+                        message:
+                            `Welcome to Apex CAD & Survey Solutions, ${studentName}! ` +
+                            `Your enrollment in ${courseName} has been approved. ` +
+                            'Log in to your student dashboard and select Go to Course to get started.'
+                    }
+                })
+            });
+
+            if (!response.ok) {
+                const details = await response.text();
+                throw new Error(details || `EmailJS request failed (${response.status}).`);
+            }
+
+            await updateDoc(doc(db, 'enrollments', enrollmentId), {
+                approvalEmailSent: true,
+                approvalEmailSentAt: serverTimestamp()
+            });
+        }
+
+        window.sendEnrollmentApprovalEmail = async function(enrollmentId, buttonElement) {
+            const originalContent = buttonElement.innerHTML;
+            buttonElement.disabled = true;
+            buttonElement.innerHTML = '<span class="loading-spinner" style="width: 16px; height: 16px; border-width: 2px;"></span> Sending...';
+
+            try {
+                const enrollmentSnapshot = await getDoc(doc(db, 'enrollments', enrollmentId));
+                if (!enrollmentSnapshot.exists()) {
+                    throw new Error('Enrollment record not found.');
+                }
+
+                const enrollment = enrollmentSnapshot.data();
+                if ((enrollment.status || '').toLowerCase() !== 'approved') {
+                    throw new Error('Approve this enrollment before sending its welcome email.');
+                }
+                if (enrollment.approvalEmailSent) {
+                    showToast('Welcome email was already sent.', 'info');
+                    return;
+                }
+
+                await sendApprovalEmail(enrollmentId, enrollment);
+                showToast('Welcome email sent to the student.', 'success');
+            } catch (error) {
+                console.error('Approval email error:', error);
+                showToast(`Could not send welcome email: ${error.message}`, 'error');
+            } finally {
+                buttonElement.disabled = false;
+                buttonElement.innerHTML = originalContent;
             }
         };
 
