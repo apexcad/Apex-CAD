@@ -1031,6 +1031,15 @@
                 <div class="stat-value" id="totalStudents">0</div>
                 <div class="stat-label">Total Students Created</div>
             </div>
+
+            <!-- Pending Approval Card -->
+            <div class="stat-card clickable" onclick="window.showPendingApprovals()">
+                <div class="stat-icon">
+                    <i class="fas fa-clock"></i>
+                </div>
+                <div class="stat-value" id="pendingApprovalsCount">0</div>
+                <div class="stat-label">Pending Approval</div>
+            </div>
             
             <!-- Course Cards -->
             <!-- These will be populated dynamically by JavaScript -->
@@ -1065,6 +1074,41 @@
                         onclick="window.uploadCourseDetailsPdf()" disabled>
                     <i class="fas fa-upload"></i> Upload Course PDF
                 </button>
+            </div>
+        </section>
+
+        <section class="courses-section" id="pendingApprovalsSection" style="margin-top: 3rem; display: none;">
+            <div class="section-header">
+                <h2 class="section-title">Pending Approval</h2>
+                <div class="section-controls">
+                    <button class="back-btn" onclick="window.backToRequests()">
+                        <i class="fas fa-arrow-left"></i> Back to All
+                    </button>
+                </div>
+            </div>
+            <div class="users-table-container">
+                <table class="users-table">
+                    <thead>
+                        <tr>
+                            <th>Course Name</th>
+                            <th>Student Name</th>
+                            <th>Email</th>
+                            <th>Enrollment Date</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="pendingApprovalsTableBody">
+                        <tr>
+                            <td colspan="6">
+                                <div class="loading-container">
+                                    <div class="loading-spinner"></div>
+                                    <p style="margin-top: 1rem; color: var(--concrete-gray);">Loading pending approvals...</p>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
         </section>
         
@@ -1385,6 +1429,7 @@
                     
                     updateCourseCounts();
                     displayEnrollments(allEnrollments);
+                    displayPendingApprovals(allEnrollments);
                     if (currentSelectedCourse) {
                         window.filterCourseStudents();
                     }
@@ -1435,6 +1480,69 @@
             
             console.log('✅ Final course counts:', courseCounts);
         }
+
+        function displayPendingApprovals(enrollments) {
+            const pending = enrollments.filter(enrollment =>
+                (enrollment.status || '').toLowerCase().trim() === 'pending'
+            );
+            const countElement = document.getElementById('pendingApprovalsCount');
+            const tbody = document.getElementById('pendingApprovalsTableBody');
+            if (countElement) countElement.textContent = pending.length;
+
+            if (!pending.length) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6">
+                            <div class="no-users">
+                                <i class="fas fa-circle-check"></i>
+                                <p>No pending approvals.</p>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = pending.map(enrollment => {
+                const enrollmentDate = enrollment.enrollmentDate
+                    ? new Date(enrollment.enrollmentDate.toDate()).toLocaleDateString('en-IN', {
+                        day: '2-digit',
+                        month: 'short',
+                        year: 'numeric'
+                    })
+                    : 'N/A';
+
+                return `
+                    <tr id="pending-enrollment-${enrollment.id}">
+                        <td style="font-weight: 600;">${escapeHtml(enrollment.courseName || 'N/A')}</td>
+                        <td>${escapeHtml(enrollment.fullName || 'N/A')}</td>
+                        <td>${escapeHtml(enrollment.email || 'N/A')}</td>
+                        <td>${enrollmentDate}</td>
+                        <td><span class="status-badge status-pending"><i class="fas fa-clock"></i> Pending</span></td>
+                        <td>
+                            <div class="action-buttons">
+                                <button class="btn-approve" onclick="window.approveEnrollment('${enrollment.id}', this)">
+                                    <i class="fas fa-check"></i> Approve
+                                </button>
+                                <button class="btn-reject" onclick="window.rejectEnrollment('${enrollment.id}', this)">
+                                    <i class="fas fa-times"></i> Reject
+                                </button>
+                                ${renderDeleteEnrollmentButton(enrollment)}
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        window.showPendingApprovals = function() {
+            document.getElementById('enrollmentsSection').style.display = 'none';
+            document.getElementById('courseStudentsSection').style.display = 'none';
+            document.getElementById('pendingApprovalsSection').style.display = 'block';
+            document.getElementById('backBtn').classList.remove('active');
+            currentSelectedCourse = null;
+            displayPendingApprovals(allEnrollments);
+        };
 
         // Display ALL Enrollments with conditional action buttons
         function displayEnrollments(enrollments) {
@@ -1607,6 +1715,7 @@
             currentSelectedCourse = courseName;
             
             document.getElementById('enrollmentsSection').style.display = 'none';
+            document.getElementById('pendingApprovalsSection').style.display = 'none';
             document.getElementById('courseStudentsSection').style.display = 'block';
             document.getElementById('backBtn').classList.add('active');
             
@@ -1700,6 +1809,7 @@
             currentSelectedCourse = null;
             
             document.getElementById('courseStudentsSection').style.display = 'none';
+            document.getElementById('pendingApprovalsSection').style.display = 'none';
             document.getElementById('enrollmentsSection').style.display = 'block';
             document.getElementById('backBtn').classList.remove('active');
             document.getElementById('courseSearchInput').value = '';
