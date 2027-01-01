@@ -149,6 +149,9 @@
         .enroll-btn:hover::before { width: 300px; height: 300px; }
         .enroll-btn:hover { transform: translateY(-3px) scale(1.02); box-shadow: 0 12px 35px rgba(79,70,229,.5); }
         .enroll-btn:active { transform: translateY(-1px) scale(1); }
+        .enroll-btn:disabled { background: linear-gradient(135deg,#15803d 0%,#16a34a 100%); box-shadow: none; cursor: default; }
+        .enroll-btn:disabled::before { display: none; }
+        .enroll-btn:disabled:hover { transform: none; box-shadow: none; }
 
         @keyframes fadeInUp  { from{opacity:0;transform:translateY(30px)} to{opacity:1;transform:translateY(0)} }
         @keyframes fadeInRight { from{opacity:0;transform:translateX(20px)} to{opacity:1;transform:translateX(0)} }
@@ -549,7 +552,7 @@
                             <li>2D Drafting & Design</li><li>Technical Drawing Standards</li>
                             <li>Layer & Dimension Management</li><li>Industry Certification</li>
                         </ul>
-                        <button class="enroll-btn" onclick="window.openEnrollModal('AutoCAD')">
+                        <button class="enroll-btn" data-course-name="AutoCAD" onclick="window.openEnrollModal('AutoCAD')">
                             <i class="fas fa-check-circle"></i> Enroll Now
                         </button>
                     </div>
@@ -570,7 +573,7 @@
                             <li>Structural Analysis</li><li>Building Modeling</li>
                             <li>Load & Design Codes</li><li>Industry Certification</li>
                         </ul>
-                        <button class="enroll-btn" onclick="window.openEnrollModal('ETABS')">
+                        <button class="enroll-btn" data-course-name="ETABS" onclick="window.openEnrollModal('ETABS')">
                             <i class="fas fa-check-circle"></i> Enroll Now
                         </button>
                     </div>
@@ -591,7 +594,7 @@
                             <li>Structural Analysis</li><li>Steel & Concrete Design</li>
                             <li>Code Compliance</li><li>Industry Certification</li>
                         </ul>
-                        <button class="enroll-btn" onclick="window.openEnrollModal('STAAD Pro')">
+                        <button class="enroll-btn" data-course-name="STAAD Pro" onclick="window.openEnrollModal('STAAD Pro')">
                             <i class="fas fa-check-circle"></i> Enroll Now
                         </button>
                     </div>
@@ -612,7 +615,7 @@
                             <li>BIM Workflows</li><li>3D Modeling & Documentation</li>
                             <li>Coordination & Visualization</li><li>Industry Certification</li>
                         </ul>
-                        <button class="enroll-btn" onclick="window.openEnrollModal('Revit Architecture')">
+                        <button class="enroll-btn" data-course-name="Revit Architecture" onclick="window.openEnrollModal('Revit Architecture')">
                             <i class="fas fa-check-circle"></i> Enroll Now
                         </button>
                     </div>
@@ -633,7 +636,7 @@
                             <li>Field Survey & Measurements</li><li>Topographic Mapping</li>
                             <li>Construction Layout</li><li>Industry Certification</li>
                         </ul>
-                        <button class="enroll-btn" onclick="window.openEnrollModal('Total Station')">
+                        <button class="enroll-btn" data-course-name="Total Station" onclick="window.openEnrollModal('Total Station')">
                             <i class="fas fa-check-circle"></i> Enroll Now
                         </button>
                     </div>
@@ -817,11 +820,37 @@
 
                     console.log("📊 Calling _renderTable with", rows.length, "row(s)");
                     _renderTable(rows);
+                    _renderCourseEnrollmentState(rows);
                 },
                 (err) => {
                     console.error("❌ onSnapshot error — code:", err.code, "| message:", err.message);
                 }
             );
+        }
+
+        function _renderCourseEnrollmentState(rows) {
+            const enrolledCourses = new Set(
+                rows
+                    .filter(row => (row.status || "pending").toLowerCase().trim() !== "rejected")
+                    .map(row => _normalizeCourseName(row.courseName))
+            );
+
+            document.querySelectorAll(".enroll-btn[data-course-name]").forEach(button => {
+                const isEnrolled = enrolledCourses.has(
+                    _normalizeCourseName(button.dataset.courseName)
+                );
+                button.disabled = isEnrolled;
+                button.innerHTML = isEnrolled
+                    ? '<i class="fas fa-check-circle"></i> Enrolled'
+                    : '<i class="fas fa-check-circle"></i> Enroll Now';
+                button.setAttribute("aria-label", isEnrolled
+                    ? `${button.dataset.courseName} - enrolled`
+                    : `Enroll in ${button.dataset.courseName}`);
+            });
+        }
+
+        function _normalizeCourseName(name) {
+            return String(name || "").trim().toLowerCase().replace(/\s+/g, " ");
         }
 
         /* FIX 3: Render Table with "Go to Course" for approved */
