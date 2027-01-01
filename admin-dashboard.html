@@ -1247,6 +1247,7 @@
         import { 
             getFirestore, 
             collection, 
+            addDoc,
             getDocs,
             query,
             where,
@@ -1670,12 +1671,76 @@
                 console.log(`✅ Approving enrollment: ${enrollmentId}`);
                 
                 const enrollmentRef = doc(db, 'enrollments', enrollmentId);
+                const enrollmentSnapshot = await getDoc(enrollmentRef);
+                if (!enrollmentSnapshot.exists()) {
+                    throw new Error('Enrollment record not found.');
+                }
+
+                const enrollment = enrollmentSnapshot.data();
+                if ((enrollment.status || '').toLowerCase() === 'approved') {
+                    buttonElement.disabled = false;
+                    buttonElement.innerHTML = '<i class="fas fa-check"></i> Approve';
+                    showToast('This enrollment is already approved.', 'info');
+                    return;
+                }
+
                 await updateDoc(enrollmentRef, {
                     status: 'approved'
                 });
+
+                const studentEmail = (enrollment.email || enrollment.userEmail || '').trim();
+                const studentName = (enrollment.fullName || 'Student').trim();
+                const courseName = (enrollment.courseName || 'the course').trim();
+
+                if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(studentEmail) &&
+                    !enrollment.approvalEmailQueued) {
+                    try {
+                        await addDoc(collection(db, 'mail'), {
+                            to: studentEmail,
+                            from: 'Apex CAD & Survey Solutions <apexcadsurvey@gmail.com>',
+                            message: {
+                                subject: `Welcome - Enrollment Approved for ${courseName}`,
+                                text:
+                                    `Hello ${studentName},\n\n` +
+                                    `Welcome to Apex CAD & Survey Solutions!\n\n` +
+                                    `Your enrollment for ${courseName} has been approved. ` +
+                                    `You can now log in and use the Go to Course option.\n\n` +
+                                    `Enrolled Course: ${courseName}\nStatus: Approved\n\n` +
+                                    `Regards,\nApex CAD & Survey Solutions`,
+                                html:
+                                    `<div style="font-family:Arial,sans-serif;max-width:600px;color:#1e293b">` +
+                                    `<h2 style="color:#4f46e5">Welcome to Apex CAD & Survey Solutions</h2>` +
+                                    `<p>Hello ${escapeHtml(studentName)},</p>` +
+                                    `<p>Your enrollment has been <strong style="color:#16a34a">approved</strong>.</p>` +
+                                    `<p><strong>Course:</strong> ${escapeHtml(courseName)}<br>` +
+                                    `<strong>Status:</strong> Approved</p>` +
+                                    `<p>You can now log in and use <strong>Go to Course</strong> from your student dashboard.</p>` +
+                                    `<p>Regards,<br><strong>Apex CAD & Survey Solutions</strong></p>` +
+                                    `</div>`
+                            },
+                            enrollmentId,
+                            courseName,
+                            studentEmail,
+                            emailType: 'course_enrollment_approved',
+                            senderEmail: 'apexcadsurvey@gmail.com',
+                            createdAt: serverTimestamp()
+                        });
+
+                        await updateDoc(enrollmentRef, {
+                            approvalEmailQueued: true,
+                            approvalEmailQueuedAt: serverTimestamp()
+                        });
+                    } catch (emailError) {
+                        console.error('Approval email queue error:', emailError);
+                        showToast('Enrollment approved, but the welcome email could not be queued.', 'error');
+                        return;
+                    }
+                } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(studentEmail)) {
+                    console.warn('Enrollment approval email not queued: invalid student email.', enrollmentId);
+                }
                 
                 console.log(`✅ Enrollment approved: ${enrollmentId}`);
-                showToast('Enrollment approved successfully!', 'success');
+                showToast('Enrollment approved successfully. Welcome email queued.', 'success');
                 
             } catch (error) {
                 console.error('❌ Error approving enrollment:', error);
