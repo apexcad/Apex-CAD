@@ -226,9 +226,6 @@
 
         .go-btn { display: inline-flex; align-items: center; gap: .4rem; padding: .45rem 1.05rem; background: linear-gradient(135deg,#15803d 0%,#0d9488 100%); color: white; border: none; border-radius: 8px; font-size: .85rem; font-weight: 600; cursor: pointer; transition: all .3s ease; white-space: nowrap; text-decoration: none; }
         .go-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(21,128,61,.35); }
-        .course-action-stack { display: flex; flex-direction: column; align-items: flex-start; gap: .45rem; }
-        .course-details-btn { display: inline-flex; align-items: center; gap: .4rem; padding: .4rem .75rem; border: 1px solid rgba(79,70,229,.2); border-radius: 8px; color: var(--primary-blue); background: rgba(79,70,229,.06); font-size: .8rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
-        .course-details-btn:hover { background: rgba(79,70,229,.12); }
         .enrolled-download-btn { padding: .45rem .75rem; font-size: .82rem; white-space: nowrap; }
         .action-none { color: #cbd5e1; font-size: .85rem; font-style: italic; }
 
@@ -922,20 +919,12 @@
                     : `<span class="status-badge badge-pending"><i class="fas fa-clock"></i> Pending</span>`;
 
                 /* FIX 3: Show "Go to Course" ONLY when approved */
+                const courseDetailsUrl = _courseMaterials.get(_normalizeCourseName(r.courseName));
+                const courseUrl = courseDetailsUrl || `course-${_slugify(r.courseName)}.html`;
                 const action = isApproved
-                    ? `<a class="go-btn" href="course-${_slugify(r.courseName)}.html">
+                    ? `<a class="go-btn" href="${_esc(courseUrl)}" ${courseDetailsUrl ? 'target="_blank" rel="noopener noreferrer"' : ""}>
                            <i class="fas fa-play-circle"></i> Go to Course
                        </a>`
-                    : "";
-                const courseDetailsUrl = _courseMaterials.get(_normalizeCourseName(r.courseName));
-                const courseDetailsAction = courseDetailsUrl && status !== "rejected"
-                    ? `<a class="course-details-btn" href="${_esc(courseDetailsUrl)}" target="_blank" rel="noopener noreferrer">
-                           <i class="fas fa-file-pdf"></i> Course Details PDF
-                       </a>`
-                    : "";
-                const actions = [action, courseDetailsAction].filter(Boolean);
-                const actionCell = actions.length
-                    ? `<div class="course-action-stack">${actions.join("")}</div>`
                     : `<span class="action-none">—</span>`;
 
                 const certificateURL = typeof r.certificateURL === "string" ? r.certificateURL.trim() : "";
@@ -965,7 +954,7 @@
                     <td>${_esc(r.courseName || "—")}</td>
                     <td>${dateStr}</td>
                     <td>${badge}</td>
-                    <td>${actionCell}</td>
+                    <td>${action}</td>
                     <td>${certificateAction}</td>
                 </tr>`;
             }).join("");
